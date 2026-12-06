@@ -126,7 +126,7 @@ function recordEnd(%cb) {
 	if ($Record::Recording) {
 		recordFinish();
 	}
-	if ($Record::NeedSave) {
+	if ($Game::Record) {
 		CompleteDemoDlg.open(%cb);
 		return true;
 	}

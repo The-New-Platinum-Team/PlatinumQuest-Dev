@@ -49,7 +49,6 @@ function clientCmdGameStart() {
 
 	if (!$Record::Started && !$playingDemo && !$Game::Menu) {
 		if ($Game::Record) {
-			$Record::NeedSave = true;
 			recordMissionReplay();
 		} else if (lb() && !mp()) {
 			//Matan calls this the "anti-Xenox" system. I think I just spent two

@@ -296,8 +296,6 @@ function CompleteDemoDlg::dosave(%this) {
 
 	deleteFile(%tmp);
 
-	$Record::NeedSave = false;
-
 	zip(%final);
 	deleteFile(%final);
 	addResPath("platinum/data/recordings");
@@ -316,9 +314,6 @@ function CompleteDemoDlg::dosave(%this) {
  * @param {CompleteDemoDlg} %this
  */
 function CompleteDemoDlg::dodelete(%this) {
-	//Make sure not to save
-	$Record::NeedSave = false;
-
 	//And clean up the temp file
 	%file = $Record::File;
 	recordFinish();
