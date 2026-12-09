@@ -233,6 +233,16 @@ function loadMissionStage2() {
 
 	//Create this before we load
 	new SimGroup(MissionCleanup);
+	if (isObject(MissionCleanupObjs)) {
+		// Delete all the stuff from it
+		for (%i = 0; %i < MissionCleanupObjs.getSize(); %i++) {
+			%entry = MissionCleanupObjs.getEntry(%i);
+			if (isObject(%entry))
+				%entry.delete();
+		}
+		MissionCleanupObjs.delete();
+	}
+	Array(MissionCleanupObjs);
 
 	// Pop the custom material stack
 	while (getMaterialMapStackSize() > 0)
@@ -241,9 +251,9 @@ function loadMissionStage2() {
 	// Push our current map for saving
 	pushMaterialMap();
 
-	// Load frictions if we are not .mcs
+	// Load frictions and other "mis mod" stuff if we are not .mcs
 	if (fileExt(%file) !$= ".mcs") {
-		parseCustomFrictions(%file);
+		parseCustomAttributes(%file);
 	}
 
 	// Exec the mission, objects are added to the ServerGroup
@@ -363,7 +373,7 @@ function loadMissionFinish(%success) {
 	}
 }
 
-function parseCustomFrictions(%filePath) {
+function parseCustomAttributes(%filePath) {
 	%fo = new FileObject();
 	%fo.openForRead(%filePath);
 
@@ -377,19 +387,185 @@ function parseCustomFrictions(%filePath) {
 			// Parse the friction regex!
 			// Index of @physMaterial
 			%startIdx = striStr(%line, "@physmaterial");
-			%params = getSubStr(%line, %startIdx + 14, strlen(%line));
-			%materialName = firstWord(%params);
-			%materialProps = restWords(%params);
-			// Iterate over the props
-			%propCount = getWordCount(%materialProps);
-			%materialProp = new MaterialProperty(%materialName @ "_Mat");
-			for (%i = 0; %i < %propCount; %i++) {
-				%paramString = strreplace(getWord(%materialProps, %i), ":", " ");
-				%paramName = getWord(%paramString, 0);
-				%paramValue = stripChars(getWord(%paramString, 1), "\"");
-				%materialProp.setFieldValue(%paramName, %paramValue);
+			if (%startIdx != -1) {
+				%params = getSubStr(%line, %startIdx + 14, strlen(%line));
+				%materialName = firstWord(%params);
+				%materialProps = restWords(%params);
+				// Iterate over the props
+				%propCount = getWordCount(%materialProps);
+				%materialProp = new MaterialProperty(%materialName @ "_Mat");
+				for (%i = 0; %i < %propCount; %i++) {
+					%paramString = strreplace(getWord(%materialProps, %i), ":", " ");
+					%paramName = getWord(%paramString, 0);
+					%paramValue = stripChars(getWord(%paramString, 1), "\"");
+					%materialProp.setFieldValue(%paramName, %paramValue);
+				}
+				addMaterialMapping(%materialName, %materialName @ "_Mat");
 			}
-			addMaterialMapping(%materialName, %materialName @ "_Mat");
+
+			// For particles
+			%particleMatch = regexMatch(%line, "@particle\\s+(\\w+)");
+			if (%particleMatch !$= "") {
+				%matches = regexMatch(%line, "(\\w+):(\"[^\"]*\"|[^\\s;]+)");
+				%emitterName = getWord(%particleMatch, 0);
+				%ejectionPeriod = 100;
+				%periodVariance = 0;
+				%ejectionVelocity = 2;
+				%velocityVariance = 1;
+				%emitterLifetime = 0;
+				%inheritedVelFactor = 0;
+				%thetaMin = 0;
+				%thetaMax = 90;
+				%phiReferenceVel = 0;
+				%phiVariance = 360;
+				%ejectionOffset = 0;
+				%textureName = "particles/smoke.png";
+				%useInvAlpha = false;
+				%spinSpeed = 0;
+				%spinRandomMin = 0;
+				%spinRandomMax = 0;
+				%lifetime = 1000;
+				%lifetimeVariance = 0;
+				%constantAcceleration = 0;
+				%gravityCoefficient = 0;
+				%windCoefficient = 1.0;
+				%dragCoefficient = 0;
+				%colors[0] = "1 1 1 1";
+				%colors[1] = "1 1 1 1";
+				%colors[2] = "1 1 1 1";
+				%colors[3] = "1 1 1 1";
+				%sizes[0] = 1;
+				%sizes[1] = 1;
+				%sizes[2] = 1;
+				%sizes[3] = 1;
+				%times[0] = 0;
+				%times[1] = 1;
+				%times[2] = 2;
+				%times[3] = 2;
+				%attributeCount = getRecordCount(%matches);
+				for (%i = 0; %i < %attributeCount; %i++) {
+					%match = getRecord(%matches, %i);
+					%paramName = getField(%match, 0);
+					%paramValue = getField(%match, 1);
+
+					// strip surrounding quotes
+					if (getSubStr(%paramValue, 0, 1) $= "\"")
+						%paramValue = getSubStr(%paramValue, 1, strLen(%paramValue) - 2);
+
+					switch$ (%paramName) {
+						case "ejectionperiod":
+							%ejectionPeriod = %paramValue;
+						case "periodvariance":
+							%periodVariance = %paramValue;
+						case "ejectionvelocity":
+							%ejectionVelocity = %paramValue;
+						case "velocityvariance":
+							%velocityVariance = %paramValue;
+						case "emitterlifetime":
+							%emitterLifetime = %paramValue;
+						case "inheritedvelfactor":
+							%inheritedVelFactor = %paramValue;
+						case "thetamin":
+							%thetaMin = %paramValue;
+						case "thetamax":
+							%thetaMax = %paramValue;
+						case "phireferencevel":
+							%phiReferenceVel = %paramValue;
+						case "phivariance":
+							%phiVariance = %paramValue;
+						case "ejectionoffset":
+							%ejectionOffset = %paramValue;
+						case "texture":
+							%textureName = %paramValue;
+						case "useinvalpha":
+							%useInvAlpha = (%paramValue $= "1" || strlwr(%paramValue) $= "true");
+						case "spinspeed":
+							%spinSpeed = %paramValue;
+						case "spinrandommin":
+							%spinRandomMin = %paramValue;
+						case "spinrandommax":
+							%spinRandomMax = %paramValue;
+						case "lifetime":
+							%lifetime = %paramValue;
+						case "lifetimevariance":
+							%lifetimeVariance = %paramValue;
+						case "dragcoefficient":
+							%dragCoefficient = %paramValue;
+						case "constantacceleration":
+							%constantAcceleration = %paramValue;
+						case "gravitycoefficient":
+							%gravityCoefficient = %paramValue;
+						case "windcoefficient":
+							%windCoefficient = %paramValue;
+						case "colors":
+							%colorList = strreplace(%paramValue, ",", "\t");
+							%colorCount = getFieldCount(%colorList);
+							for (%c = 0; %c < %colorCount && %c < 4; %c++)
+								%colors[%c] = getField(%colorList, %c);
+						case "sizes":
+							%sizeList = %paramValue;
+							%sizeCount = getWordCount(%sizeList);
+							for (%s = 0; %s < %sizeCount && %s < 4; %s++)
+								%sizes[%s] = getWord(%sizeList, %s);
+						case "times":
+							%timeList = %paramValue;
+							%timeCount = getWordCount(%timeList);
+							for (%t = 0; %t < %timeCount && %t < 4; %t++)
+								%times[%t] = getWord(%timeList, %t);
+					}
+				}
+
+				// Now create the particle and the emitter
+				datablock ParticleData(%emitterName @ "_Particle") {
+					textureName = ($usermods @ "/data/" @ %textureName);
+					animTexName[0] = ($usermods @ "/data/" @ %textureName);
+					animateTexture = "0";
+					framesPerSec = "1";
+					dragCoefficient = %dragCoefficient;
+					gravityCoefficient = %gravityCoefficient;
+					inheritedVelFactor = %inheritedVelFactor;
+
+					lifeTimeMS = %lifetime;
+					lifetimeVarianceMS = %lifetimeVariance;
+
+					spinSpeed = %spinSpeed;
+					spinRandomMin = %spinRandomMin;
+					spinRandomMax = %spinRandomMax;
+
+					useInvAlpha = %useInvAlpha;
+
+					colors[0] = %colors[0];
+					colors[1] = %colors[1];
+					colors[2] = %colors[2];
+					colors[3] = %colors[3];
+
+					sizes[0] = %sizes[0];
+					sizes[1] = %sizes[1];
+					sizes[2] = %sizes[2];
+					sizes[3] = %sizes[3];
+
+					times[0] = %times[0];
+					times[1] = %times[1];
+					times[2] = %times[2];
+					times[3] = %times[3];
+				};
+				MissionCleanupObjs.addEntry(%emitterName @ "_Particle");
+				datablock ParticleEmitterData(%emitterName) {
+					className = "ParticleEmitterData";
+					ejectionPeriodMS = %ejectionPeriod;
+					periodVarianceMS = %periodVariance;
+					ejectionVelocity = %ejectionVelocity;
+					velocityVariance = %velocityVariance;
+					thetaMin = %thetaMin;
+					thetaMax = %thetaMax;
+					phiReferenceVel = %phiReferenceVel;
+					phiVariance = %phiVariance;
+					lifetimeMS = %emitterLifetime;
+					particles = (%emitterName @ "_Particle");
+					ejectionOffset = %ejectionOffset;
+				};
+				MissionCleanupObjs.addEntry(%emitterName);
+			}
 		}
 	}
 
