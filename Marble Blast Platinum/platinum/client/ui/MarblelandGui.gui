@@ -2918,6 +2918,7 @@ function MarblelandGui_onDownloadCompletePlay(%id, %success) {
  * @param {MarblelandGui} %this
  */
 function MarblelandGui::doSearch(%this) {
+	%prevText = %this.searchText;
 	%this.searchText   = ML_SearchField.getValue();
 	%this.filterIndex  = 0;
 	%this.currentPage  = 0;
@@ -2925,6 +2926,8 @@ function MarblelandGui::doSearch(%this) {
 	%this.viewingPack  = false;
 	%this.currentPack  = "";
 	%this.populate();
+	if (%prevText $= "")
+		%this.resizeProperly();
 }
 
 //-----------------------------------------------------------------------------
