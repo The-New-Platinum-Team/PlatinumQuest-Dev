@@ -545,6 +545,10 @@ function clientCmdGameEnd() {
 		if (shouldSkipHighScoreNameEntry()) {
 			EnterNameDlg.setVisible(false);
 			EnterNameEdit.makeFirstResponder(false);
+
+			if (PlayMissionGui.ml.shouldCheckAchievements($CurrentGame)) {
+				checkEndgameAchievements();
+			}
 		} else {
 			if (ControllerGui.isJoystick()) {
 				ControllerGui.selectControl($Completion::AwesomeMessage ? EnterNameAwesomeClose : EnterNameAcceptButton);
