@@ -61,6 +61,9 @@ function MarblelandJSONDownloader::onLine(%this, %line) {
 			$marblelandArg = "";
 		}
 	}
+
+	// Prune
+	marblelandPruneDownloadedMissions();
 }
 
 /**
@@ -149,6 +152,7 @@ function MarblelandDownloader::onDownload(%this, %path) {
 	%mission = $MarblelandMissionList.lookup[%this.id];
 
 	$pref::MarblelandMission[%this.id] = $MarblelandMissionList.lookup[%this.id].editedAt;
+	$pref::marblelandMissionDownloadTime[%this.id] = getSystemTimestamp();
 
 	deleteFile("platinum/data/missions/marbleland/" @ %mission.file @ ".cache");
 
@@ -755,6 +759,43 @@ function marblelandLoad(%id) {
 		return true;
 	}
 	return false;
+}
+
+function sortPackagesByDate(%a, %b) {
+	%aTime = $pref::marblelandMissionDownloadTime[%a];
+	%bTime = $pref::marblelandMissionDownloadTime[%b];
+	%diff = sub64_int(%aTime, %bTime);
+	return %diff < 0;
+}
+
+function marblelandPruneDownloadedMissions() {
+	// Remove old downloaded missions, keep last 10
+	%LocalLimit = 10;
+	if (MarblelandPackages.getSize() > %LocalLimit) {
+		echo("Pruning old downloaded missions..");
+		%pruneCount = 0;
+		Array(MarblelandDeletionQueue);
+
+		for (%i = 0; %i < MarblelandPackages.getSize(); %i++) {
+			%pakName = MarblelandPackages.getEntry(%i);
+			MarblelandDeletionQueue.addEntry(%pakName);
+		}
+		// Now sort these by their download times
+		MarblelandDeletionQueue.sort(sortPackagesByDate);
+		// Now prune until 10 remain
+		%diff = MarblelandPackages.getSize() - %LocalLimit;
+		for (%i = 0; %i < %diff; %i++) {
+			%entry = MarblelandDeletionQueue.getEntry(%i);
+			if ($MarblelandMissionList.lookup[%entry].file !$= $Menu::CurrentlyLoadedMission) {
+				%pruneCount++;
+				marblelandDelete(%entry);
+			}
+		}
+
+		echo("Pruned:" SPC %pruneCount);
+
+		MarblelandDeletionQueue.delete();
+	}
 }
 
 /// Refresh the UI and mission list structures for marbleland
