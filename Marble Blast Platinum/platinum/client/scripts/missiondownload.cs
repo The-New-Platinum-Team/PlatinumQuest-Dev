@@ -96,6 +96,22 @@ function onMissionDownloadPhase1(%missionName, %musicTrack) {
 		removeInteriorPathOverride("platinum/data/interiors");
 	}
 
+	switch$ (MissionInfo.game)
+	{
+		case "gold":
+			$Lighting::SunColor = "1.4 1.2 0.40 1.0";
+			$Lighting::AmbientColor = "0.3 0.3 0.4 1.0";
+		case "platinum":
+			$Lighting::SunColor = "1.4 1.2 0.40 1.0";
+			$Lighting::AmbientColor = "0.3 0.3 0.4 1.0";
+		case "ultra":
+			$Lighting::SunColor = "1.080000 1.030000 0.900000 1.000000";
+			$Lighting::AmbientColor = "0.400000 0.400000 0.500000 1.000000";
+		case "platinumquest":
+			$Lighting::SunColor = "1.4 1.2 0.40 1.0";
+			$Lighting::AmbientColor = "0.3 0.3 0.4 1.0";
+	}
+
 	setLoadProgress(0, 1, 0);
 }
 
