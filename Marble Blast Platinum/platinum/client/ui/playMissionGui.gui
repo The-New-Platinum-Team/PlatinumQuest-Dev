@@ -2058,7 +2058,7 @@ function PlayMissionGui::setMissionByIndex(%this, %idx) {
 	%modes = resolveMissionGameModes(%info, %info.gameMode);
 	setClientGameModes(%modes);
 
-	if ($MissionType !$= "Custom" && $CurrentGame !$= "Custom") {
+	if (!%this.skipMenuMission && $MissionType !$= "Custom" && $CurrentGame !$= "Custom") {
 		$pref::LastMission = %file;
 	}
 
@@ -2071,7 +2071,9 @@ function PlayMissionGui::setMissionByIndex(%this, %idx) {
 	%this.oldCurrentGame = "";
 	%this.oldMissionType = "";
 
-	menuSetMission(%file);
+	//Keep the current menu background mission when logging out of the leaderboards
+	if (!%this.skipMenuMission)
+		menuSetMission(%file);
 }
 
 //-----------------------------------------------------------------------------
@@ -4747,7 +4749,9 @@ function PlayMissionGui::clearOnlineCache(%this) {
 		}
 	}
 
+	%this.skipMenuMission = true;
 	%this.init();
+	%this.skipMenuMission = false;
 }
 
 //-----------------------------------------------------------------------------
