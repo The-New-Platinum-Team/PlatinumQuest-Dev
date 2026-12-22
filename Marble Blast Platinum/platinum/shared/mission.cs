@@ -550,6 +550,7 @@ function isBitmap(%file) {
 	       || isFile(%file @ ".jpg")
 	       || isFile(%file @ ".bmp")
 	       || isFile(%file @ ".dds")
+		   || isFile(%file @ ".ktx2")
 	       ;
 }
 
