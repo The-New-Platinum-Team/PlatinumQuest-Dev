@@ -244,6 +244,16 @@ function loadMissionStage2() {
 	}
 	Array(MissionCleanupObjs);
 
+	if (isObject(ShaderCleanupObjs)) {
+		// Delete all the stuff from it
+		for (%i = 0; %i < ShaderCleanupObjs.getSize(); %i++) {
+			%entry = ShaderCleanupObjs.getEntry(%i);
+			registerMaterial(%entry); // unregister the material entry
+		}
+		ShaderCleanupObjs.delete();
+	}
+	Array(ShaderCleanupObjs);
+
 	// Pop the custom material stack
 	while (getMaterialMapStackSize() > 0)
 		popMaterialMap();
@@ -566,11 +576,126 @@ function parseCustomAttributes(%filePath) {
 				};
 				MissionCleanupObjs.addEntry(%emitterName);
 			}
+
+			// For shaders
+			%shaderMatch = regexMatch(%line, "@material\\s+(\\w+)");		
+			if (%shaderMatch !$= "") {
+				%matches = regexMatch(%line, "(\\w+):(\"[^\"]*\"|[^\\s;]+)");
+				%materialName = getWord(%shaderMatch, 0);
+				registerCustomShader(%materialName, %matches);
+			}
+
+			%shaderMatch = regexMatch(%line, "@pqmaterial\\s+(\\w+)");		
+			if (%shaderMatch !$= "") {
+				%matches = regexMatch(%line, "(\\w+):(\"[^\"]*\"|[^\\s;]+)");
+				%materialName = getWord(%shaderMatch, 0);
+				registerCustomShader(%materialName, %matches);
+			}
 		}
 	}
 
 	%fo.close();
 	%fo.delete();
+}
+
+function fixMBUTexturePath(%path) {
+	if (strpos(%path, "data/textures") == 0) {
+		// This is an MBU path and we need to strip this off and return the correct one
+		return strReplace(%path, "data/textures", "platinum/data/shaders/tex/mbu");
+	}
+	return "platinum/" @ %path;
+}
+
+function registerCustomShader(%materialName, %shaderDef) {
+	%attributeCount = getRecordCount(%shaderDef);
+	for (%i = 0; %i < %attributeCount; %i++) {
+		%match = getRecord(%shaderDef, %i);
+		%paramName = getField(%match, 0);
+		%paramValue = getField(%match, 1);
+
+		// strip surrounding quotes
+		if (getSubStr(%paramValue, 0, 1) $= "\"")
+			%paramValue = getSubStr(%paramValue, 1, strLen(%paramValue) - 2);
+
+		%attribute[%paramName] = %paramValue;
+	}
+
+	%kind = %attribute["type"];
+	%obj = -1;
+	switch$(%kind) {
+		case "DefaultMaterial":
+			%isHalf = (%attribute["half"] $= "1" || strlwr(%attribute["half"]) $= "true");
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/DefaultNormal.png";
+				reflectivity = %attribute["shininess"] !$= "" ? %attribute["shininess"] : "0";
+				specularColor = %attribute["specular"] !$= "" ? %attribute["specular"] : "0 0 0 0";
+				textureScale = %attribute["uvScale"] !$= "" ? (%attribute["uvScale"] SPC %attribute["uvScale"]) : "1 1";
+				shader = %isHalf ? "MBUHalfTile" : "MBUMaterial";
+			};
+		case "DefaultCubemapMaterial":
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/DefaultNormal.png";
+				reflectivity = %attribute["shininess"] !$= "" ? %attribute["shininess"] : "0";
+				specularColor = %attribute["specular"] !$= "" ? %attribute["specular"] : "0 0 0 0";
+				textureScale = %attribute["uvScale"] !$= "" ? (%attribute["uvScale"] SPC %attribute["uvScale"]) : "1 1";
+				shader = "MBUSky";
+			};
+		case "DefaultNormalMaterial":
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = "platinum/data/shaders/DefaultNormal.png";
+				reflectivity = %attribute["shininess"] !$= "" ? %attribute["shininess"] : "0";
+				specularColor = %attribute["specular"] !$= "" ? %attribute["specular"] : "0 0 0 0";
+				textureScale = %attribute["uvScale"] !$= "" ? (%attribute["uvScale"] SPC %attribute["uvScale"]) : "1 1";
+				shader = "MBUMaterial";
+			};
+		case "NoiseTileMaterial":
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/tex/mbu/tile_intermediate.normal.png";
+				noise = %attribute["noise"] !$= "" ? fixMBUTexturePath(%attribute["noise"]) : "platinum/data/shaders/tex/mbu/noise.jpg";
+				reflectivity = %attribute["shininess"] !$= "" ? %attribute["shininess"] : "0";
+				specularColor = %attribute["specular"] !$= "" ? %attribute["specular"] : "0 0 0 0";
+				textureScale = %attribute["uvScale"] !$= "" ? (%attribute["uvScale"] SPC %attribute["uvScale"]) : "1 1";
+				shader = "MBUTile";
+			};
+		case "NormalMapMaterial":
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/DefaultNormal.png";
+				reflectivity = 0;
+				specularColor = "0 0 0 0";
+				textureScale = "1 1";
+				shader = "MBUMaterial";
+			};
+		case "PQMaterial":
+			%isHalf = (%attribute["half"] $= "1" || strlwr(%attribute["half"]) $= "true");
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/DefaultNormal.png";
+				specular = %attribute["specular"] !$= "" ? fixMBUTexturePath(%attribute["specular"]) : "platinum/data/shaders/DefaultSpec.png";
+				textureScale = %attribute["secondaryFactor"] !$= "" ? (%attribute["secondaryFactor"] SPC %attribute["secondaryFactor"]) : "1 1";
+				shader = "DefaultShader";
+			};
+		case "SkyboxIce":
+			%isHalf = (%attribute["half"] $= "1" || strlwr(%attribute["half"]) $= "true");
+			%obj = new ScriptObject() {
+				diffuse = %attribute["diffuse"] !$= "" ? fixMBUTexturePath(%attribute["diffuse"]) : "platinum/data/shaders/DefaultDiffuse.png";
+				normal = %attribute["normal"] !$= "" ? fixMBUTexturePath(%attribute["normal"]) : "platinum/data/shaders/DefaultNormal.png";
+				specular = %attribute["specular"] !$= "" ? fixMBUTexturePath(%attribute["specular"]) : "platinum/data/shaders/DefaultSpec.png";
+				reflectivity = %attribute["reflectivity"] !$= "" ? %attribute["reflectivity"] : "0.5";
+				textureScale = %attribute["textureScale"] !$= "" ? %attribute["textureScale"] : "1 1";
+				shader = "SkyboxIce";
+			};
+	}
+
+	if (%obj != -1) {
+		echo("Custom material" SPC %materialName SPC "registered!");
+		registerMaterial(%materialName, %obj);
+		ShaderCleanupObjs.addEntry(%materialName);
+	}
 }
 
 function applyGravity() {
